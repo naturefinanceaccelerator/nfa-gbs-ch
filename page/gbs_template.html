@@ -183,8 +183,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       <h2 id="h-res">Result</h2>
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
         <div class="row" style="gap:8px"><span class="note">Map colours</span><div class="seg" role="group" aria-label="Variant shown on the map">
-          <button type="button" data-v="central" aria-pressed="true">Central</button>
-          <button type="button" data-v="conservative" aria-pressed="false">Conservative</button>
+          <button type="button" data-v="central" aria-pressed="false">Central</button>
+          <button type="button" data-v="conservative" aria-pressed="true">Conservative</button>
         </div></div>
         <div class="row">
           <button class="btn primary" id="btn-report" type="button">Report</button>
@@ -273,7 +273,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   const META = D.meta, RES = META.res, TILE = META.tile_m, NPX = Math.round(TILE / RES);
   const YEAR = new Date().getFullYear();
   const VARS = ["central", "conservative"];
-  let variant = "central";
+  let variant = "conservative";
 
   function dotted(code) {
     let s = String(code).trim();
