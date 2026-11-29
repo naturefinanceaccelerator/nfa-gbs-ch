@@ -140,12 +140,14 @@ def main():
     me = json.loads(run([gh, "api", "user"]).stdout)
 
     # 2. repository (once, public, in the NFA organisation) plus standard settings
+    created = False
     if run([gh, "repo", "view", FULL], check=False).returncode != 0:
         print(f"Creating the public repository {FULL} ...")
         r = run([gh, "repo", "create", FULL, "--public", "--description", DESCRIPTION], check=False)
         if r.returncode != 0:
             sys.exit(f"Could not create {FULL}:\n{(r.stderr or r.stdout).strip()}\n"
                      "You need owner rights in the organisation naturefinanceaccelerator.")
+        created = True
     settings = {"has_issues": True, "has_wiki": False, "has_projects": False, "has_discussions": False,
                 "allow_merge_commit": False, "allow_rebase_merge": False, "allow_squash_merge": True,
                 "delete_branch_on_merge": True, "homepage": PAGES_URL, "description": DESCRIPTION}
@@ -186,8 +188,9 @@ def main():
     print(f"\nDone.\n  Code:     https://github.com/{FULL}\n  Platform: {PAGES_URL}  (live 1-2 minutes after the upload)")
     for b in big + big2:
         print(f"  left out (over {MAX_MB} MB): {b}")
-    print("\nOnce, by hand (no API for these): Settings > General - untick Sponsorships plus 'Preserve this repository'; "
-          "repository home page > About (gear) - untick Releases, Packages, Deployments.")
+    if created:  # only right after the repository was created; after that these settings stay as set
+        print("\nOnce, by hand (no API for these): Settings > General - untick Sponsorships plus 'Preserve this repository'; "
+              "repository home page > About (gear) - untick Releases, Packages, Deployments.")
 
 
 if __name__ == "__main__":
