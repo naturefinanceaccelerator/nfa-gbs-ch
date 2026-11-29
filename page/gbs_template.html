@@ -16,6 +16,8 @@
   --accent: #227766; --deep: #0C3024; --mint: #D3E7D1; --blue: #1E4BD2; --sky: #B4D7FF; --warn: #a3302f;
   --shadow: 0 6px 24px rgba(23, 32, 28, .16);
   --m0: #F1EFE6; --m1: #D3E7D1; --m2: #8FC2A4; --m3: #3E8C74; --m4: #0C3024; --water: #5596FA; --nodata: #c9cfcb;
+  --l0: #FBE8DC; --l1: #F3B79B; --l2: #E27A5F; --l3: #B8372C; --l4: #6E0F14;
+  --g0: #D3E7D1; --g1: #8FC2A4; --g2: #3E8C74; --g3: #227766; --g4: #0C3024;
   --f-display: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --f-body: "Archivo", "Helvetica Neue", Arial, sans-serif;
   --f-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
@@ -87,6 +89,8 @@ table.t tr.sum td { font-weight: 640; border-top: 1.5px solid var(--ink); }
 .rule { display: grid; grid-template-columns: 1fr 14px 1fr 26px; gap: 6px; align-items: center; }
 .rule select, .yr input, .rule input { font: 13px var(--f-body); color: var(--ink); background: var(--paper); border: 1px solid var(--rule);
   border-radius: 6px; padding: 5px 6px; min-width: 0; width: 100%; }
+details.measure > summary { cursor: pointer; font: 500 11px var(--f-data); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); list-style: revert; }
+details.measure[open] > summary { margin-bottom: 10px; }
 .yr { display: grid; grid-template-columns: auto 90px; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
 .toggles { display: grid; gap: 0; }
 .tog { display: grid; grid-template-columns: 18px 26px 1fr; align-items: center; gap: 7px; padding: 3px 4px; border-radius: 6px; cursor: pointer; line-height: 1.3; }
@@ -184,6 +188,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         </div></div>
         <div class="row">
           <button class="btn primary" id="btn-report" type="button">Report</button>
+          <button class="btn" id="btn-xlsx" type="button">Excel</button>
           <button class="btn" id="btn-csv" type="button">CSV</button>
           <button class="btn" id="btn-json" type="button">JSON</button>
         </div>
@@ -195,11 +200,13 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     <section id="sec-detail" hidden aria-labelledby="h-detail">
       <h2 id="h-detail">Selected parcel</h2>
       <div id="detail"></div>
-      <h2 style="margin-top:16px">Measure (target state)</h2>
-      <div class="rules" id="rules"></div>
-      <div class="row" style="margin-top:6px"><button class="btn" id="add-rule" type="button">Add a change</button>
-        <label class="yr">Target reached in <input type="number" id="tyear" min="2026" max="2100" step="1" placeholder="year"></label></div>
-      <p class="note" style="margin-top:6px">Example: Fettwiesen und -weiden (4.5) → Halbtrockenrasen (4.2.4). Gain = area × (MSA target − MSA now).</p>
+      <details class="measure" id="measure" style="margin-top:16px">
+        <summary>Scenario: model a measure (optional)</summary>
+        <div class="rules" id="rules"></div>
+        <div class="row" style="margin-top:6px"><button class="btn" id="add-rule" type="button">Add a change</button>
+          <label class="yr">Target reached in <input type="number" id="tyear" min="2026" max="2100" step="1" placeholder="year"></label></div>
+        <p class="note" style="margin-top:6px">Example: Fettwiesen und -weiden (4.5) → Halbtrockenrasen (4.2.4). Gain = area × (MSA target − MSA now).</p>
+      </details>
     </section>
 
     <section aria-labelledby="h-layers">
@@ -210,15 +217,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         <label class="tog"><input type="checkbox" id="lay-hab"><span class="swb" style="background:linear-gradient(90deg,#f5d36a 0 25%,#9fd27a 25% 50%,#3b8f4f 50% 75%,#8bb8e8 75%)"></span>
           <span><span class="t">Habitat Map of Switzerland</span><span class="s">FOEN/WSL, official colours (WMS)</span></span></label>
         <div class="legend hab" id="hab-legend" hidden></div>
-        <label class="tog"><input type="checkbox" id="lay-msa" checked><span class="swb" style="background:linear-gradient(90deg,var(--m0),var(--m2),var(--m4))"></span>
-          <span><span class="t">MSA per pixel</span><span class="s">The pixels behind the result, current variant</span></span></label>
+        <label class="tog"><input type="checkbox" id="lay-msa" checked><span class="swb" style="background:linear-gradient(90deg,var(--l0),var(--l2),var(--l4))"></span>
+          <span><span class="t">Biodiversity loss per pixel</span><span class="s">Loss = 1 − MSA. Darker red = more loss. With a measure: green = gain</span></span></label>
         <div class="legend" id="msa-legend"></div>
+        <div class="legend" id="gain-legend" hidden></div>
       </div>
     </section>
 
     <section aria-labelledby="h-method">
       <h2 id="h-method">Method in short</h2>
-      <p class="note">1. Each polygon is projected to Swiss LV95. 2. The Habitat Map of Switzerland gives the habitat type (TypoCH) per <span id="res-txt">2 m</span> pixel. 3. Each habitat type maps to one GLOBIO land-use class. 4. That class gives the MSA of birds &amp; mammals and of plants. MSA = mean of both. 5. Footprint = area × (1 − MSA).</p>
+      <p class="note">1. Each polygon is projected to Swiss LV95. 2. The Habitat Map of Switzerland gives the habitat type (TypoCH) per <span id="res-txt">2 m</span> pixel. 3. Each habitat type maps to one GLOBIO land-use class. 4. That class gives the MSA of birds &amp; mammals and of plants. MSA = mean of both. 5. Footprint = area × (1 − MSA): the loss. Darker red on the map = more loss.</p>
       <p class="note"><b>Central</b> follows the GLOBIO4 classes. <b>Conservative</b> treats managed habitats more strictly (managed forest 0.70, sealed 0.05, mown semi-natural grassland as extensive use). The truth for a site lies in this range. Field monitoring proves it.</p>
       <p class="note">Habitat names: English first, official German name in brackets. English from the FOEN/WSL symbology where official, otherwise an NFA translation (ref/typoch_names_en.csv).</p>
       <p class="note">Land use only. Roads, fragmentation, nitrogen, climate are not included. Open water is outside the terrestrial MSA. Not the official GBS of CDC Biodiversité.</p>
@@ -507,14 +515,21 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   const canvas = L.canvas({ padding: 0.3 });
   $("lay-img").onchange = e => e.target.checked ? (img.addTo(map), grey.remove()) : (grey.addTo(map), img.remove());
   $("lay-hab").onchange = e => { e.target.checked ? hab.addTo(map) : hab.remove(); show($("hab-legend"), e.target.checked); renderHabLegend(); };
-  $("lay-msa").onchange = e => e.target.checked ? msaLayer.addTo(map) : msaLayer.remove();
+  $("lay-msa").onchange = e => { e.target.checked ? msaLayer.addTo(map) : msaLayer.remove(); stylePolys(); };
   map.on("mousemove", e => {
     const [E, N] = toLV.forward([e.latlng.lng, e.latlng.lat]);
     $("readout").textContent = `LV95 ${Math.round(E).toLocaleString("de-CH")} / ${Math.round(N).toLocaleString("de-CH")}`;
   });
-  const BINS = [[0, 0.2, "--m0"], [0.2, 0.4, "--m1"], [0.4, 0.6, "--m2"], [0.6, 0.8, "--m3"], [0.8, 1.0001, "--m4"]];
+  // loss = 1 − MSA, five classes from light (little loss) to dark red (heavy loss)
+  const BINS = [[0, 0.2, "--l0"], [0.2, 0.4, "--l1"], [0.4, 0.6, "--l2"], [0.6, 0.8, "--l3"], [0.8, 1.0001, "--l4"]];
   const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
-  $("msa-legend").innerHTML = BINS.map(([a, b, c]) => `<span style="--c:var(${c})"><i></i>${nf(a, 1)}–${nf(Math.min(b, 1), 1)}</span>`).join("") +
+  const lossVar = msa => { const l = Math.min(1, Math.max(0, 1 - (msa ?? 1))); return BINS.find(([a, b]) => l >= a && l < b)[2]; };
+  const lossCol = msa => cssv(lossVar(msa));
+  // gain = MSA after the measure − MSA now, five classes from light to dark green
+  const GBINS = [[0, 0.2, "--g0"], [0.2, 0.4, "--g1"], [0.4, 0.6, "--g2"], [0.6, 0.8, "--g3"], [0.8, 1.0001, "--g4"]];
+  const gainCol = g => cssv(GBINS.find(([a, b]) => Math.min(1, g) >= a && Math.min(1, g) < b)[2]);
+  $("gain-legend").innerHTML = `<span>Gain</span>` + GBINS.map(([a, b, c]) => `<span style="--c:var(${c})"><i></i>${nf(a, 1)}–${nf(Math.min(b, 1), 1)}</span>`).join("");
+  $("msa-legend").innerHTML = `<span>Loss</span>` + BINS.map(([a, b, c]) => `<span style="--c:var(${c})"><i></i>${nf(a, 1)}–${nf(Math.min(b, 1), 1)}</span>`).join("") +
     `<span style="--c:var(--water)"><i></i>water</span><span style="--c:var(--nodata)"><i></i>no data</span>`;
   // Habitat Map legend: official FOEN/WSL group colours (symbology v1.2), groups in the loaded parcels first
   const HLEG = D.hab_legend || [];
@@ -537,22 +552,27 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         `<span style="--c:${HLEG[i][1]}"><i></i>${here.has(i) ? `<b>${esc(HLEG[i][0])}</b>` : esc(HLEG[i][0])}</span>`).join("") +
       `<span class="src">Colours: FOEN/WSL symbology v1.2 · ${link}</span>`;
   }
-  const colorCache = new Map();
-  const msaColor = (idx) => {
-    const key = variant + idx;
-    if (!colorCache.has(key)) colorCache.set(key, msaColorRaw(idx));
-    return colorCache.get(key);
-  };
-  const msaColorRaw = (idx) => {
+  // pixel colour: red = loss now; where the parcel's measure changes the habitat, green = gain (red if it loses)
+  function pixelColour(idx, rules) {
     if (!idx) return cssv("--nodata");
-    const row = matchRow(META.codes[idx]);
+    const code = dotted(META.codes[idx]), row = matchRow(code);
     if (!row.terr) return cssv("--water");
-    const m = COEF[row[variant === "central" ? "c" : "k"]].msa;
-    return cssv(BINS.find(([a, b]) => m >= a && m < b)[2]);
-  };
+    const key = variant === "central" ? "c" : "k", now = COEF[row[key]].msa;
+    const tgt = rules.length ? ruleTarget(code, rules) : null;
+    if (tgt) {
+      const after = COEF[matchRow(tgt)[key]].msa;
+      if (after > now) return gainCol(after - now);
+      if (after < now) return lossCol(after);
+    }
+    return lossCol(now);
+  }
   function drawPixels(f) {
     msaLayer.clearLayers();
+    const rules = f && f.rules ? f.rules.filter(r => r.to) : [];
+    show($("gain-legend"), rules.length > 0);
     if (!f || !f.runs) return;
+    const cache = new Map();
+    const msaColor = idx => { if (!cache.has(idx)) cache.set(idx, pixelColour(idx, rules)); return cache.get(idx); };
     if (f.pixels > 400000) { $("readout").textContent = "Parcel too large to draw every pixel - numbers are complete."; return; }
     const inv = toLV.inverse, byColor = new Map();
     for (const [te, top, row, c0, c1, vals] of f.runs) {
@@ -569,7 +589,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
         s = c + 1;
       }
     }
-    for (const [col, rings] of byColor) L.polygon(rings, { renderer: canvas, stroke: false, fillColor: col, fillOpacity: 0.85, interactive: false }).addTo(msaLayer);
+    for (const [col, rings] of byColor) L.polygon(rings, { renderer: canvas, stroke: true, color: col, weight: 0.6, opacity: 0.85, fillColor: col, fillOpacity: 0.85, interactive: false }).addTo(msaLayer);
     polyLayer.bringToFront();
   }
 
@@ -615,12 +635,18 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   function drawPolys() {
     polyLayer.clearLayers();
     feats.forEach((f, i) => {
-      for (const poly of f.polysWgs) {
-        L.polygon(poly.map(r => r.map(([x, y]) => [y, x])), { color: cssv("--deep"), weight: 2, fill: true, fillOpacity: 0 })
-          .on("click", () => select(i)).addTo(polyLayer);
-      }
+      f.layers = f.polysWgs.map(poly => L.polygon(poly.map(r => r.map(([x, y]) => [y, x])), { color: cssv("--deep"), weight: 2, fill: true, fillOpacity: 0 })
+        .on("click", () => select(i)).addTo(polyLayer));
     });
     if (feats.length) map.fitBounds(polyLayer.getBounds(), { padding: [30, 30], maxZoom: 17 });
+  }
+  // every parcel filled with the colour of its mean loss; the selected one shows its pixels instead (if drawn)
+  function stylePolys() {
+    const pix = $("lay-msa").checked;
+    feats.forEach((f, i) => {
+      const own = i === sel && pix && f.pixels <= 400000;
+      for (const l of f.layers || []) l.setStyle({ fillColor: lossCol(f.res[variant].msa), fillOpacity: own ? 0 : 0.7, weight: i === sel ? 2.5 : 1.5 });
+    });
   }
 
   function renderAll() {
@@ -637,16 +663,17 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     $("stats").innerHTML = [
       [nf(A, 2), "ha", `Area of ${feats.length} polygon${feats.length > 1 ? "s" : ""}`],
       [two(msaV, 3), "", "MSA now, central / conservative"],
-      [two(vv => sumV(vv, "footprint_msa_ha"), 2), "MSA.ha", "Footprint, central / conservative"],
-      anyGain ? [two(vv => sumV(vv, "gain_msa_ha"), 2, true), "MSA.ha", "Gain of the measures, central / conservative"] : ["–", "", "Gain: add a measure below"],
-    ].map(([val, u, t], i) => `<div class="stat wide"><dt>${esc(t)}</dt><dd>${val}${u ? `<small>${u}</small>` : ""}</dd></div>`).join("");
+      [two(vv => sumV(vv, "footprint_msa_ha"), 2), "MSA.ha", "Biodiversity loss (footprint), central / conservative"],
+      anyGain ? [two(vv => sumV(vv, "gain_msa_ha"), 2, true), "MSA.ha", "Gain of the measures, central / conservative"] : null,
+    ].filter(Boolean).map(([val, u, t], i) => `<div class="stat wide"><dt>${esc(t)}</dt><dd>${val}${u ? `<small>${u}</small>` : ""}</dd></div>`).join("");
     $("polys").innerHTML = feats.map((f, i) => {
       const r = f.res[v];
-      return `<li><button class="ps" type="button" data-i="${i}" aria-current="${i === sel}" style="--c:${cssv(BINS.find(([a, b]) => (r.msa ?? 0) >= a && (r.msa ?? 0) < b)[2])}">
+      return `<li><button class="ps" type="button" data-i="${i}" aria-current="${i === sel}" style="--c:${lossCol(r.msa)}">
         <span class="bar"></span><span class="nm">${esc(f.name)}<span>${nf(f.res.area_ha, 2)} ha${f.res.nodata_ha > 0.005 ? ` · ${nf(f.res.nodata_ha, 2)} ha outside the map` : ""}</span></span>
         <span class="num">MSA <b>${nf(f.res.central.msa, 3)} / ${nf(f.res.conservative.msa, 3)}</b><br>${nf(f.res.central.footprint_msa_ha, 2)} / ${nf(f.res.conservative.footprint_msa_ha, 2)} MSA.ha</span></button></li>`;
     }).join("");
     for (const b of $("polys").querySelectorAll(".ps")) b.onclick = () => select(+b.dataset.i);
+    stylePolys();
     if (sel >= 0) renderDetail();
   }
 
@@ -674,8 +701,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const f = feats[sel], r = f.res, v = variant, c = r[v];
     const rows = [...r.pieces].sort((a, b) => b.area_ha - a.area_ha);
     $("detail").innerHTML = `<p style="margin:0 0 6px;font-weight:640">${esc(f.name)}</p>
-      <table class="t"><thead><tr><th>Habitat (TypoCH)</th><th class="n">ha</th><th class="n">MSA</th><th class="n">Footprint (MSA.ha)</th></tr></thead><tbody>
-      ${rows.map(p => `<tr><td><span class="sw" style="--c:${p.terrestrial ? cssv(BINS.find(([a, b]) => p[v].msa >= a && p[v].msa < b)[2]) : cssv("--water")}"></span>${esc(p.name)} <span class="note">${esc(p.typoch)}</span></td>
+      <table class="t"><thead><tr><th>Habitat (TypoCH)</th><th class="n">ha</th><th class="n">MSA</th><th class="n">Loss (MSA.ha)</th></tr></thead><tbody>
+      ${rows.map(p => `<tr><td><span class="sw" style="--c:${p.terrestrial ? lossCol(p[v].msa) : cssv("--water")}"></span>${esc(p.name)} <span class="note">${esc(p.typoch)}</span></td>
         <td class="n">${nf(p.area_ha, 3)}</td><td class="n">${p.terrestrial ? `${nf(p.central.msa, 2)}<span class="cv">${nf(p.conservative.msa, 2)}</span>` : "water"}</td><td class="n">${p.terrestrial ? `${nf(p.area_ha * (1 - p.central.msa), 3)}<span class="cv">${nf(p.area_ha * (1 - p.conservative.msa), 3)}</span>` : "–"}</td></tr>`).join("")}
       ${r.nodata_ha > 0.0005 ? `<tr><td><span class="sw" style="--c:${cssv("--nodata")}"></span>Outside the Habitat Map</td><td class="n">${nf(r.nodata_ha, 3)}</td><td class="n">–</td><td class="n">–</td></tr>` : ""}
       <tr class="sum"><td>Terrestrial total</td><td class="n">${nf(r.terrestrial_ha, 3)}</td><td class="n">${nf(r.central.msa, 3)}<span class="cv">${nf(r.conservative.msa, 3)}</span></td><td class="n">${nf(r.central.footprint_msa_ha, 3)}<span class="cv">${nf(r.conservative.footprint_msa_ha, 3)}</span></td></tr></tbody></table>
@@ -686,6 +713,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
     const fromOpts = sel => `<option value="*"${sel === "*" ? " selected" : ""}>Whole parcel</option>` +
       [...new Set([...present, ...present.map(p => p.split(".").slice(0, 2).join("."))])].sort().map(c => `<option value="${c}"${sel === c ? " selected" : ""}>${esc(c)} ${esc(hname(c))}</option>`).join("");
     const toOpts = sel => `<option value="">– target habitat –</option>` + TARGETS.map(c => `<option value="${c}"${sel === c ? " selected" : ""}>${esc(c)} ${esc(hname(c))}</option>`).join("");
+    if (r.rules.length) $("measure").open = true;
     if (!f.rules.length) f.rules = [{ from: "*", to: "" }];
     $("rules").innerHTML = f.rules.map((ru, i) => `<div class="rule" data-i="${i}"><select aria-label="From">${fromOpts(ru.from)}</select><span>→</span>
       <select aria-label="To">${toOpts(ru.to)}</select><button class="btn" type="button" aria-label="Remove" title="Remove">×</button></div>`).join("");
@@ -697,7 +725,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       el.querySelector("button").onclick = () => { f.rules.splice(i, 1); recompute(); };
     }
   }
-  function recompute() { const f = feats[sel]; f.res = assess(f); renderAll(); }
+  function recompute() { const f = feats[sel]; f.res = assess(f); renderAll(); drawPixels(f); }
   $("add-rule").onclick = () => { feats[sel].rules.push({ from: "*", to: "" }); renderDetail(); };
   $("tyear").onchange = e => { feats[sel].year = e.target.value; recompute(); };
   for (const b of document.querySelectorAll(".seg button")) b.onclick = () => {
@@ -742,6 +770,103 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
       lines.push([q(f.name), p.typoch, q(p.name), p.row, p.area_ha.toFixed(5), p.pixels, +p.terrestrial, c.globio, c.wb ?? "", c.pl ?? "", n4(c.msa), k.globio, n4(k.msa),
         p.terrestrial ? (p.area_ha * (1 - c.msa)).toFixed(5) : "", t ? t.typoch : "", t ? n4(t.central.msa) : ""].join(",")); }
     download(`${stamp()}_msa_parcels.csv`, "﻿" + lines.join("\r\n"), "text/csv");
+  };
+  // ---- Excel (.xlsx): written in the browser, numbers stay numbers
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = u8 => { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+  function zip(files) {
+    const enc = new TextEncoder(), parts = [], cen = [];
+    let off = 0;
+    for (const [name, text] of files) {
+      const nm = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true);
+      lh.setUint32(14, crc, true); lh.setUint32(18, data.length, true); lh.setUint32(22, data.length, true); lh.setUint16(26, nm.length, true);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+      ch.setUint32(16, crc, true); ch.setUint32(20, data.length, true); ch.setUint32(24, data.length, true); ch.setUint16(28, nm.length, true); ch.setUint32(42, off, true);
+      parts.push(lh.buffer, nm, data); cen.push(ch.buffer, nm);
+      off += 30 + nm.length + data.length;
+    }
+    const size = cen.reduce((a, b) => a + b.byteLength, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
+    end.setUint32(12, size, true); end.setUint32(16, off, true);
+    return new Blob([...parts, ...cen, end.buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+  }
+  const xe = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])).replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g, "");
+  const colName = i => { let s = ""; i++; while (i) { const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = (i - m - 1) / 26; } return s; };
+  // rows: arrays of cells; cell = number | string | null | {v, s}; styles: 1 header, 2 three decimals, 3 two decimals, 4 wrapped text
+  function sheetXML(rows, widths, freeze) {
+    const cell = (c, r, i) => {
+      if (c == null || c === "") return "";
+      const o = typeof c === "object" ? c : { v: c }, ref = colName(i) + (r + 1), st = o.s ? ` s="${o.s}"` : "";
+      return typeof o.v === "number" && isFinite(o.v) ? `<c r="${ref}"${st}><v>${o.v}</v></c>` : `<c r="${ref}" t="inlineStr"${st}><is><t xml:space="preserve">${xe(o.v)}</t></is></c>`;
+    };
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+      (freeze ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>` : "") +
+      `<cols>${widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("")}</cols><sheetData>` +
+      rows.map((row, r) => `<row r="${r + 1}">${row.map((c, i) => cell(c, r, i)).join("")}</row>`).join("") + `</sheetData></worksheet>`;
+  }
+  $("btn-xlsx").onclick = () => {
+    const H = t => ({ v: t, s: 1 }), N3 = x => x == null ? null : { v: x, s: 2 }, N2 = x => x == null ? null : { v: x, s: 3 };
+    const anyGain = feats.some(f => f.res.rules.length);
+    const ph = ["Parcel", "Area (ha)", "Terrestrial (ha)", "Open water (ha)", "Outside the map (ha)", "MSA central", "MSA conservative",
+      "Loss central (MSA.ha)", "Loss conservative (MSA.ha)", "MSA birds & mammals central", "MSA plants central"]
+      .concat(anyGain ? ["Measure", "Target year", "MSA after central", "MSA after conservative", "Gain central (MSA.ha)", "Gain conservative (MSA.ha)"] : []).concat(["Geometry SHA-256"]);
+    const parcels = [ph.map(H)].concat(feats.map(f => { const r = f.res, c = r.central, k = r.conservative;
+      return [r.name, N2(r.area_ha), N2(r.terrestrial_ha), N2(r.water_ha), N2(r.nodata_ha), N3(c.msa), N3(k.msa), N2(c.footprint_msa_ha), N2(k.footprint_msa_ha), N3(c.msa_wb), N3(c.msa_pl)]
+        .concat(anyGain ? [r.rules.map(x => `${x.from === "*" ? "whole parcel" : x.from} > ${x.to}`).join("; "), r.target_year || null,
+          r.rules.length ? N3(c.msa_target) : null, r.rules.length ? N3(k.msa_target) : null, r.rules.length ? N2(c.gain_msa_ha) : null, r.rules.length ? N2(k.gain_msa_ha) : null] : [])
+        .concat([r.geom_sha256]); }));
+    if (feats.length > 1) {
+      const R = feats.map(f => f.res), T = R.reduce((a, r) => a + r.terrestrial_ha, 0), tot = k => R.reduce((a, r) => a + (k(r) || 0), 0);
+      parcels.push([H("Total"), N2(tot(r => r.area_ha)), N2(T), N2(tot(r => r.water_ha)), N2(tot(r => r.nodata_ha)),
+        N3(T ? tot(r => r.central.msa * r.terrestrial_ha) / T : null), N3(T ? tot(r => r.conservative.msa * r.terrestrial_ha) / T : null),
+        N2(tot(r => r.central.footprint_msa_ha)), N2(tot(r => r.conservative.footprint_msa_ha)), null, null]
+        .concat(anyGain ? [null, null, null, null, N2(tot(r => r.central.gain_msa_ha)), N2(tot(r => r.conservative.gain_msa_ha))] : []));
+    }
+    const habs = [["Parcel", "TypoCH", "Habitat", "Mapping row", "Pixels", "Area (ha)", "Terrestrial", "GLOBIO class central", "MSA central", "Loss central (MSA.ha)",
+      "GLOBIO class conservative", "MSA conservative", "Loss conservative (MSA.ha)", "Target TypoCH", "Target habitat", "MSA after central"].map(H)];
+    for (const f of feats) for (const p of [...f.res.pieces].sort((a, b) => b.area_ha - a.area_ha)) { const c = p.central, k = p.conservative, t = p.target;
+      habs.push([f.res.name, p.typoch, p.name, p.row, p.pixels, N3(p.area_ha), p.terrestrial ? "yes" : "no (open water)",
+        p.terrestrial ? `${c.globio} ${c.globio_name}` : null, p.terrestrial ? N3(c.msa) : null, p.terrestrial ? N3(p.area_ha * (1 - c.msa)) : null,
+        p.terrestrial ? `${k.globio} ${k.globio_name}` : null, p.terrestrial ? N3(k.msa) : null, p.terrestrial ? N3(p.area_ha * (1 - k.msa)) : null,
+        t ? t.typoch : null, t ? t.name : null, t ? N3(t.central.msa) : null]); }
+    const W = t => ({ v: t, s: 4 });
+    const about = [[H("Swiss Biodiversity Score Tool"), null], ["Made", new Date().toLocaleString("de-CH")], ["Results", D.label], ["Tool version", D.version],
+      ["Habitat map", `${META.dataset} (FOEN/WSL), ${RES} m pixels`], ["Code, tables", D.repo], [null, null],
+      [H("Formulas"), null], ["MSA", W("Mean species abundance. 1 = intact nature, 0 = none of the original species left. MSA = mean of birds & mammals plus plants (GLOBIO4).")],
+      ["Loss (footprint)", W("Σ area × (1 − MSA), in MSA.ha. 1 MSA.ha = one hectare fully degraded. Higher = more biodiversity lost.")],
+      ["Gain", W("Σ area × (MSA after − MSA now), only where a measure changes the habitat.")],
+      ["Central", W("GLOBIO4 land-use classes.")], ["Conservative", W("Stricter where people manage the habitat: managed forest 0.70, sealed 0.05 (GLOBIO 3.5), mown semi-natural grassland as extensive rangeland, arable as intensive cropland.")],
+      ["Not included", W("Roads, fragmentation, nitrogen, climate. Open water is outside the terrestrial MSA. Not the official GBS of CDC Biodiversité.")], [null, null],
+      [H("Sources"), null], ["Habitat Map", W("Price B. et al. (2025): The Habitat Map of Switzerland v1_2. EnviDat, doi:10.16904/envidat.723. Source: FOEN/WSL.")],
+      ["GLOBIO4", W("PBL (2023): GlobioWeb technical documentation, Table 3.1. Schipper A. M. et al. (2020), Global Change Biology 26: 760–771.")],
+      ["GLOBIO 3.5", W("PBL (2016): The GLOBIO model, technical description of version 3.5, Table 2.2.")],
+      ["Publisher", "NFA Foundation · matthias.haeni@nfa.ch"]];
+    const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+      `<numFmts count="2"><numFmt numFmtId="164" formatCode="0.000"/><numFmt numFmtId="165" formatCode="0.00"/></numFmts>` +
+      `<fonts count="2"><font><sz val="11"/><name val="Aptos"/></font><font><b/><sz val="11"/><name val="Aptos"/></font></fonts>` +
+      `<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders>` +
+      `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="5">` +
+      `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>` +
+      `<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>` +
+      `<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+    const names = ["Parcels", "Habitats", "Method"];
+    const ns = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+    const files = [
+      ["[Content_Types].xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${names.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join("")}</Types>`],
+      ["_rels/.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ["xl/workbook.xml", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook ${ns}><sheets>${names.map((n, i) => `<sheet name="${n}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets></workbook>`],
+      ["xl/_rels/workbook.xml.rels", `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${names.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join("")}<Relationship Id="rId9" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`],
+      ["xl/styles.xml", styles],
+      ["xl/worksheets/sheet1.xml", sheetXML(parcels, ph.map((_, i) => i === 0 ? 28 : i === ph.length - 1 ? 30 : 16), true)],
+      ["xl/worksheets/sheet2.xml", sheetXML(habs, [24, 10, 40, 12, 10, 11, 14, 32, 12, 14, 32, 12, 14, 12, 32, 12], true)],
+      ["xl/worksheets/sheet3.xml", sheetXML(about, [20, 100], false)]];
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(zip(files)); a.download = `${stamp()}_Biodiversity score parcels.xlsx`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
   $("btn-json").onclick = () => download(`${stamp()}_msa_parcels.json`, JSON.stringify({
     tool: D.version, label: D.label, made: new Date().toISOString(), habitat_map: META.dataset, res_m: RES, validation: D.validation,
