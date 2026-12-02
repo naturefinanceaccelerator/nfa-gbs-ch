@@ -6,7 +6,7 @@ Upload a KML, get MSA, MSA.ha footprint and the gain of a measure for every poly
 **Platform:** https://naturefinanceaccelerator.github.io/nfa-gbs-ch/
 Files stay in the browser of the user. Nothing is uploaded to a server.
 
-Built by NFA Foundation (Nature Finance Accelerator). Contact: matthias.haeni@nfa.ch
+Built by NFA Foundation (Nature Finance Accelerator). Contact: info@nfa.ch
 
 ## Method
 
